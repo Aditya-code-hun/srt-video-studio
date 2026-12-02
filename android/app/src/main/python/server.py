@@ -10,10 +10,11 @@ from srt_parser import parse_srt
 from video_generator import create_video, GenerationCanceled, SUPPORTED_IMAGE_EXTENSIONS
 
 ROOT = Path(__file__).resolve().parent
-WEB = ROOT / "web"
-SFX = ROOT / "sfx" / "click.wav"
-OUTPUT = ROOT / "output"; OUTPUT.mkdir(exist_ok=True)
-FFMPEG = os.getenv("FFMPEG_PATH", "ffmpeg")
+APP_HOME = Path(os.getenv("SRT_STUDIO_HOME", str(ROOT)))
+WEB = APP_HOME / "web" if os.getenv("SRT_STUDIO_ANDROID") else ROOT / "web"
+SFX = APP_HOME / "click.wav" if os.getenv("SRT_STUDIO_ANDROID") else ROOT / "sfx" / "click.wav"
+OUTPUT = APP_HOME / "output"; OUTPUT.mkdir(exist_ok=True)
+FFMPEG = os.getenv("FFMPEG_PATH", "__ffmpegkit__" if os.getenv("SRT_STUDIO_ANDROID") else "ffmpeg")
 MAX_TOTAL_MB = int(os.getenv("MAX_UPLOAD_MB", "450"))
 AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}
 app = FastAPI(title=APP_NAME)
