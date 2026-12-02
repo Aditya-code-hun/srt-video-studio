@@ -1,0 +1,65 @@
+name: Extract SRT Video Studio source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/srt-project
+          unzip -q SRT_Video_Studio_Mobile_Web_App.zip -d /tmp/srt-project
+          SERVER_FILE="$(find /tmp/srt-project -type f -name server.py -print -quit)"
+          if [ -z "$SERVER_FILE" ]; then
+            echo "server.py was not found inside the project ZIP."
+            exit 1
+          fi
+          PROJECT_ROOT="$(dirname "$SERVER_FILE")"
+          if [ -f "$PROJECT_ROOT/index.html" ]; then
+            mkdir -p "$PROJECT_ROOT/web"
+            for f in index.html styles.css app.js sw.js manifest.webmanifest; do
+              if [ -f "$PROJECT_ROOT/$f" ]; then
+                mv "$PROJECT_ROOT/$f" "$PROJECT_ROOT/web/$f"
+              fi
+            done
+          fi
+          if [ -f "$PROJECT_ROOT/click.wav" ]; then
+            mkdir -p "$PROJECT_ROOT/sfx"
+            mv "$PROJECT_ROOT/click.wav" "$PROJECT_ROOT/sfx/click.wav"
+          fi
+          mkdir -p "$PROJECT_ROOT/web"
+          if [ ! -f "$PROJECT_ROOT/web/manifest.webmanifest" ]; then
+            cat > "$PROJECT_ROOT/web/manifest.webmanifest" <<'JSON'
+          {
+            "name": "SRT Video Studio",
+            "short_name": "SRT Studio",
+            "description": "Create videos from images and SRT subtitle timing.",
+            "start_url": "/",
+            "display": "standalone",
+            "background_color": "#101311",
+            "theme_color": "#101311",
+            "icons": []
+          }
+          JSON
+          fi
+          cp -a "$PROJECT_ROOT/." "$GITHUB_WORKSPACE/"
+          mkdir -p web sfx
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No extracted changes to commit."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Add complete SRT Video Studio source"
+            git push
+          fi
