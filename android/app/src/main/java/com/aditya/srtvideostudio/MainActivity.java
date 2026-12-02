@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
         if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
         new Thread(() -> {
             try {
-                Python.getInstance().getModule("android_bootstrap").callAttr("start_server", getFilesDir().getAbsolutePath());
+                Python.getInstance().getModule("android_bootstrap").callAttr("start_server", getFilesDir().getAbsolutePath(), getAssets());
                 runOnUiThread(() -> showWebView());
             } catch (Exception e) {
                 runOnUiThread(() -> loading.setText("App startup failed: " + e.getMessage()));
