@@ -1,7 +1,6 @@
 package com.aditya.srtvideostudio;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -61,7 +60,7 @@ public class MainActivity extends Activity {
                     Intent intent = params.createIntent();
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                     return true;
-                } catch (ActivityNotFoundException | IllegalArgumentException chooserError) {
+                } catch (Exception chooserError) {
                     Log.w(TAG, "WebView chooser intent unavailable; using Android document picker", chooserError);
                     try {
                         Intent fallback = new Intent(Intent.ACTION_OPEN_DOCUMENT);
