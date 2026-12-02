@@ -51,7 +51,10 @@ def run_ffmpeg(cmd, cancel_event=None):
         session = result.get("session")
         if session is None or not session.getReturnCode().isValueSuccess():
             detail = session.getFailStackTrace() if session is not None else None
-            raise RuntimeError("FFmpeg rendering failed. " + (str(detail) if detail else "Unknown FFmpegKit error"))
+            output = session.getOutput() if session is not None else None
+            return_code = session.getReturnCode() if session is not None else None
+            diagnostic = "\\n".join(x for x in (str(detail) if detail else "", str(output) if output else "") if x)
+            raise RuntimeError("FFmpeg rendering failed. Return code: " + str(return_code) + ". " + (diagnostic[-2400:] if diagnostic else "No FFmpeg session diagnostics were returned."))
         return
     p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     while p.poll() is None:
