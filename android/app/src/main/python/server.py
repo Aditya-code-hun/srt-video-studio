@@ -93,9 +93,12 @@ async def generate(srt_file: UploadFile=File(...), images: list[UploadFile]=File
             jobs[jid]={"state":"working","progress":0,"current_image":0,"total_images":len(cues),
                        "current_filename":"","phase":"Queued","error":""}
             events[jid]=threading.Event()
-        # Android SFX mixing is isolated from the core render until its FFmpeg filter path is verified.
-        android_mode = bool(os.getenv("SRT_STUDIO_ANDROID"))
-        effective_sfx = apply_sfx and SFX.exists() and not android_mode
+        # The click.wav asset is unpacked by android_bootstrap.py on Android.
+        # Enable SFX on Android as well; FFmpegKit full includes the required
+        # asplit, adelay and amix audio filters.
+        if apply_sfx and not SFX.is_file():
+            raise HTTPException(500, "Click sound asset is missing. Reinstall the app.")
+        effective_sfx = apply_sfx and SFX.is_file()
         executor.submit(worker,jid,img_paths,cues,work,out,events[jid],audio_path,apply_zoom,effective_sfx,aspect_ratio)
         return {"job_id":jid}
     except Exception:
