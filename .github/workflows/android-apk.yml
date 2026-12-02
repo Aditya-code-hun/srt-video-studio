@@ -1,0 +1,57 @@
+name: Build Android APK
+# Rebuild after native Storage Access Framework picker update
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: 'Branch containing the Android app source to build'
+        required: true
+        default: 'android-apk'
+        type: string
+  push:
+    branches: [android-apk]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch || github.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify build Python
+        run: python --version && python3.13 --version
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Validate Python source
+        run: python -m compileall -q android/app/src/main/python
+      - name: Run SRT and timeline tests
+        run: PYTHONPATH=android/app/src/main/python python -m unittest discover -s tests -v
+      - name: Validate Android JavaScript
+        run: node --check android/app/src/main/assets/web/app.js
+      - name: Build debug APK
+        run: gradle -p android assembleDebug --stacktrace
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: srt-video-studio-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+# Trigger a fresh build for the FFmpegKit runtime dependency fix.
