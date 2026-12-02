@@ -1,5 +1,6 @@
 """Android entry point: copy packaged web assets and start the local API."""
 import os
+import base64
 import threading
 import time
 from pathlib import Path
@@ -33,6 +34,14 @@ def start_server(files_dir, asset_manager):
     home = Path(files_dir) / "srt-video-studio"
     home.mkdir(parents=True, exist_ok=True)
     _copy_assets(asset_manager, "web", home / "web")
+    # Decode the bundled original click effect into the renderer's expected path.
+    try:
+        with asset_manager.open("click.wav.b64") as source:
+            encoded = source.read()
+        home.joinpath("click.wav").write_bytes(base64.b64decode(bytes(encoded)))
+    except Exception:
+        # Rendering remains available without the optional click effect.
+        pass
     os.environ["SRT_STUDIO_HOME"] = str(home)
     os.environ["SRT_STUDIO_ANDROID"] = "1"
 
