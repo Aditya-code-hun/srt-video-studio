@@ -93,7 +93,10 @@ async def generate(srt_file: UploadFile=File(...), images: list[UploadFile]=File
             jobs[jid]={"state":"working","progress":0,"current_image":0,"total_images":len(cues),
                        "current_filename":"","phase":"Queued","error":""}
             events[jid]=threading.Event()
-        executor.submit(worker,jid,img_paths,cues,work,out,events[jid],audio_path,apply_zoom,apply_sfx and SFX.exists(),aspect_ratio)
+        # Android SFX mixing is isolated from the core render until its FFmpeg filter path is verified.
+        android_mode = bool(os.getenv("SRT_STUDIO_ANDROID"))
+        effective_sfx = apply_sfx and SFX.exists() and not android_mode
+        executor.submit(worker,jid,img_paths,cues,work,out,events[jid],audio_path,apply_zoom,effective_sfx,aspect_ratio)
         return {"job_id":jid}
     except Exception:
         shutil.rmtree(work, ignore_errors=True)
