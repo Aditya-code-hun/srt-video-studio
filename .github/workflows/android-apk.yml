@@ -31,6 +31,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Validate Python source
+        run: python -m compileall -q android/app/src/main/python
+      - name: Validate Android JavaScript
+        run: node --check android/app/src/main/assets/web/app.js
       - name: Build debug APK
         run: gradle -p android assembleDebug --stacktrace
       - name: Upload APK
