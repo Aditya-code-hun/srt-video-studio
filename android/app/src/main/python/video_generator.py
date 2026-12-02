@@ -1,4 +1,4 @@
-import subprocess, threading
+import subprocess, threading, os, shlex
 from pathlib import Path
 from srt_parser import Cue
 
@@ -17,6 +17,14 @@ def duration(cues, i):
     return max(ms / 1000, 0.1)
 
 def run_ffmpeg(cmd, cancel_event=None):
+    if os.getenv("SRT_STUDIO_ANDROID"):
+        from java import jclass
+        FFmpegKit = jclass("com.arthenica.ffmpegkit.FFmpegKit")
+        session = FFmpegKit.execute(shlex.join([str(x) for x in cmd[1:]]))
+        if not session.getReturnCode().isValueSuccess():
+            detail = session.getFailStackTrace()
+            raise RuntimeError("FFmpeg rendering failed. " + (str(detail) if detail else "Unknown FFmpegKit error"))
+        return
     p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     while p.poll() is None:
         if cancel_event and cancel_event.is_set():
