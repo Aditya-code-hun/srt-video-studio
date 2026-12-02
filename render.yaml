@@ -2,7 +2,7 @@ services:
   - type: web
     name: srt-video-studio
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/version
     envVars:
       - key: MAX_UPLOAD_MB
