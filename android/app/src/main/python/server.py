@@ -116,15 +116,24 @@ def cancel(jid):
             jobs[jid]["state"]="canceling"; events[jid].set()
         return dict(jobs[jid])
 
-@app.get("/api/jobs/{jid}/download")
-def download(jid):
+def completed_video_path(jid):
     with lock:
         job=jobs.get(jid)
         if not job: raise HTTPException(404,"Job not found.")
         if job["state"]!="complete": raise HTTPException(409,"Video is not ready.")
         name=job["output_name"]
     path=OUTPUT/name
-    if not path.exists(): raise HTTPException(404,"Video file expired or unavailable.")
+    if not path.is_file(): raise HTTPException(404,"Video file expired or unavailable.")
+    return path, name
+
+@app.get("/api/jobs/{jid}/preview")
+def preview(jid):
+    path, name = completed_video_path(jid)
+    return FileResponse(path, media_type="video/mp4", filename=name, content_disposition_type="inline")
+
+@app.get("/api/jobs/{jid}/download")
+def download(jid):
+    path, name = completed_video_path(jid)
     return FileResponse(path, media_type="video/mp4", filename=name)
 
 app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
