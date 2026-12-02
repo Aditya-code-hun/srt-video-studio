@@ -1,4 +1,5 @@
 name: Build Android APK
+# Rebuild after native Storage Access Framework picker update
 
 on:
   workflow_dispatch:
