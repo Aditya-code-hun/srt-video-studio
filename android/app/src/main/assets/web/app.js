@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
 const form=$("#form"), images=$("#images"), srt=$("#srt"), audio=$("#audio");
-let jobId=null, videoUrl=null;
+let jobId=null;
 const allowed=new Set([".jpg",".jpeg",".png",".webp",".bmp"]);
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),4500)}
 function natural(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"})}
@@ -54,9 +54,14 @@ form.addEventListener("submit",async e=>{
    if(j.state==="canceled"||j.state==="canceling")throw Error("Rendering canceled.");
    if(j.state==="complete"){
     $("#phase").textContent="Your video is ready";$("#detail").textContent="Rendering complete. Preview or download your MP4.";
-    const response=await fetch(`/api/jobs/${jobId}/download`);if(!response.ok)throw Error("Video created, but download failed.");
-    const blob=await response.blob();if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(blob);
-    $("#preview").src=videoUrl;$("#download").href=videoUrl;$("#download").download=j.output_name||"slideshow.mp4";
+    const previewUrl=`/api/jobs/${jobId}/preview`;
+    const downloadUrl=`/api/jobs/${jobId}/download`;
+    const preview=$("#preview");
+    preview.pause();preview.removeAttribute("src");preview.load();
+    preview.src=previewUrl;preview.load();
+    preview.onerror=()=>toast("Video ready, but preview could not load. Use Download MP4.");
+    $("#download").href=downloadUrl;
+    $("#download").download=j.output_name||"slideshow.mp4";
     $("#resultText").textContent=j.output_name||"MP4 ready";$("#result").hidden=false;$("#result").scrollIntoView({behavior:"smooth"});
     jobId=null;break;
    }
