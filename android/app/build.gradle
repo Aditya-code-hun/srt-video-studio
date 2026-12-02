@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'com.aditya.srtvideostudio'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.aditya.srtvideostudio'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '2.0.0'
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = '3.13'
+        pip {
+            install 'fastapi==0.115.12'
+            install 'uvicorn==0.34.0'
+            install 'python-multipart==0.0.20'
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7'
+}
