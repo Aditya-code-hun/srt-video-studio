@@ -140,10 +140,21 @@ def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
             cmd += ["-map", "0:v:0", "-map", f"{music_index}:a:0"]
         else:
             cmd += ["-map", "0:v:0", "-map", f"{click_index}:a:0"]
-        cmd += ["-c:v", "copy", "-c:a", "aac", "-shortest", "-movflags", "+faststart", str(output)]
+        # Re-encode the final video as broadly WebView-compatible H.264.
+        # Copying the intermediate stream can preserve profiles/codecs which
+        # Android Gallery plays but Chromium WebView may not render.
+        cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+                "-profile:v", "baseline", "-level:v", "4.1", "-pix_fmt", "yuv420p",
+                "-tag:v", "avc1", "-c:a", "aac", "-b:a", "192k",
+                "-shortest", "-movflags", "+faststart", str(output)]
         run_ffmpeg(cmd, cancel_event)
     else:
-        shutil_copy(silent, output)
+        if on_stage_changed: on_stage_changed("Finalizing compatible MP4...", 96)
+        run_ffmpeg([ffmpeg, "-y", "-i", str(silent), "-map", "0:v:0",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+                    "-profile:v", "baseline", "-level:v", "4.1", "-pix_fmt", "yuv420p",
+                    "-tag:v", "avc1", "-an", "-movflags", "+faststart", str(output)],
+                   cancel_event)
 
 def shutil_copy(src, dst):
     import shutil
