@@ -45,3 +45,5 @@ jobs:
           name: srt-video-studio-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+# Trigger a fresh build for the FFmpegKit runtime dependency fix.
