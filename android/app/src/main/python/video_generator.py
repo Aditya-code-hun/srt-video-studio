@@ -66,7 +66,7 @@ def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
         run_ffmpeg(cmd, cancel_event); segment_paths.append(segment)
 
     concat = work_dir / "concat.txt"
-    concat.write_text("".join(f"file '{p.as_posix()}'\\n" for p in segment_paths), encoding="utf-8")
+    concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in segment_paths), encoding="utf-8")
     silent = work_dir / "silent.mp4"
     if on_stage_changed: on_stage_changed("Combining video segments...", 90)
     run_ffmpeg([ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat),
