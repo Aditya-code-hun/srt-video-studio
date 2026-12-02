@@ -61,8 +61,15 @@ async def generate(srt_file: UploadFile=File(...), images: list[UploadFile]=File
     if not valid: raise HTTPException(400, "Upload JPG, JPEG, PNG, WEBP, or BMP images.")
     work = Path(tempfile.mkdtemp(prefix="srtstudio_"))
     try:
-        srt_path = work/"captions.srt"; srt_path.write_bytes(await srt_file.read())
-        cues = parse_srt(srt_path)
+        srt_data = await srt_file.read()
+        if len(srt_data) > MAX_TOTAL_MB * 1024 * 1024:
+            raise HTTPException(413, f"Uploads exceed {MAX_TOTAL_MB} MB.")
+        srt_path = work/"captions.srt"
+        srt_path.write_bytes(srt_data)
+        try:
+            cues = parse_srt(srt_path)
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise HTTPException(400, f"Invalid SRT file: {exc}") from exc
         if len(valid) < len(cues):
             raise HTTPException(400, f"SRT has {len(cues)} cues but only {len(valid)} supported images were uploaded.")
         img_paths=[]; total= srt_path.stat().st_size
