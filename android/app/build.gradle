@@ -39,3 +39,5 @@ dependencies {
     // FFmpegKit 8.1.7 POM does not declare this dependency; include explicitly.
     implementation 'com.arthenica:smart-exception-java:0.2.1'
 }
+
+// Rebuild trigger: include FFmpegKit Smart Exception runtime dependency.
