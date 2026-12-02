@@ -63,4 +63,4 @@ form.addEventListener("submit",async e=>{
  finally{btn.disabled=false;btn.innerHTML="<span>✦</span> Generate video <span>→</span>";}
 });
 $("#cancel").addEventListener("click",async()=>{if(!jobId)return;$("#cancel").disabled=true;try{await fetch(`/api/jobs/${jobId}/cancel`,{method:"POST"});toast("Cancellation requested.")}catch{toast("Could not contact server.")}});
-if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
+// Android package serves versioned local assets directly; do not register a stale service-worker cache.
