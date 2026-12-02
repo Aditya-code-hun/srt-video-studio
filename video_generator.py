@@ -48,13 +48,13 @@ def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
             zframe = f"min(on\\,{span})"
             ease = f"(1-cos(PI*{zframe}/{span}))/2"
             z = f"1+0.05*{ease}" if i % 2 == 0 else f"1.05-0.05*{ease}"
-            vf = (f"scale={w*2}:{h*2}:force_original_aspect_ratio=increase,crop={w*2}:{h*2},"
+            vf = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
                   f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-                  f"d={frames}:s={w*2}x{h*2}:fps={FPS},scale={w}:{h},format=yuv420p")
-            cmd = [ffmpeg, "-y", "-i", str(images[i]), "-vf", vf, "-frames:v", str(frames), "-an", str(segment)]
+                  f"d={frames}:s={w}x{h}:fps={FPS},format=yuv420p")
+            cmd = [ffmpeg, "-y", "-threads", "1", "-filter_threads", "1", "-i", str(images[i]), "-vf", vf, "-frames:v", str(frames), "-an", str(segment)]
         else:
             vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={FPS},format=yuv420p"
-            cmd = [ffmpeg, "-y", "-loop", "1", "-i", str(images[i]), "-vf", vf, "-t", f"{d:.3f}", "-an", str(segment)]
+            cmd = [ffmpeg, "-y", "-threads", "1", "-filter_threads", "1", "-loop", "1", "-i", str(images[i]), "-vf", vf, "-t", f"{d:.3f}", "-an", str(segment)]
         run_ffmpeg(cmd, cancel_event); segment_paths.append(segment)
 
     concat = work_dir / "concat.txt"
