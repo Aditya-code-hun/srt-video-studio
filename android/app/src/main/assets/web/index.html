@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101311"><title>SRT Video Studio</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app">
+<header class="top"><div class="logo">SV</div><div><div class="eyebrow">CREATOR TOOLKIT · CLOUD RENDER</div><h1>SRT Video Studio</h1></div><span class="version">v2.0</span></header>
+<section class="hero"><p class="eyebrow">TURN YOUR TIMELINE INTO A VIDEO</p><h2>Images in.<br><em>Story out.</em></h2><p>Match images to SRT timestamps and render a polished MP4. Your phone uploads; the server does the heavy work.</p></section>
+<form id="form">
+<section class="card">
+<div class="section-title"><span>01</span><div><h3>Your assets</h3><p>Choose files to build your slideshow</p></div></div>
+<label class="upload" for="images"><span class="upload-icon">▧</span><span><b>Choose images</b><small>JPG, PNG, WEBP or BMP · multiple files</small><strong id="imageInfo">No images selected</strong></span><span class="chevron">＋</span></label>
+<input id="images" type="file" accept=".jpg,.jpeg,.png,.webp,.bmp,image/*" multiple required>
+<label class="upload" for="srt"><span class="upload-icon">≡</span><span><b>Subtitle timing · SRT</b><small>Timestamp cues control image changes</small><strong id="srtInfo">No SRT selected</strong></span><span class="chevron">＋</span></label>
+<input id="srt" type="file" accept=".srt" required>
+<label class="upload" for="audio"><span class="upload-icon">♫</span><span><b>Music / narration <i>OPTIONAL</i></b><small>MP3, WAV, M4A, AAC, FLAC or OGG</small><strong id="audioInfo">No audio selected</strong></span><span class="chevron">＋</span></label>
+<input id="audio" type="file" accept="audio/*">
+</section>
+<section class="card">
+<div class="section-title"><span>02</span><div><h3>Video settings</h3><p>Choose your output format and motion</p></div></div>
+<div class="ratio-grid"><label class="ratio active"><input type="radio" name="ratio" value="16:9" checked><span class="landscape"></span><b>Landscape</b><small>16:9 · YouTube</small></label><label class="ratio"><input type="radio" name="ratio" value="9:16"><span class="portrait"></span><b>Portrait</b><small>9:16 · Reels / Shorts</small></label></div>
+<div class="toggle-row"><div><b>Animated zoom</b><small>Gentle 100% → 105% motion</small></div><label class="switch"><input id="zoom" type="checkbox" checked><span></span></label></div>
+<div class="toggle-row"><div><b>Image-change click</b><small>Sound effect at every new image</small></div><label class="switch"><input id="sfx" type="checkbox" checked><span></span></label></div>
+<div class="note">Images are sorted naturally by filename. For example: scene1, scene2, scene10. One image is used for each SRT cue.</div>
+</section>
+<button class="primary" id="generate" type="submit"><span>✦</span> Generate video <span>→</span></button>
+</form>
+<section class="card progress-card" id="progressPanel" hidden>
+<div class="section-title"><span>03</span><div><h3>Rendering your video</h3><p id="phase">Preparing upload…</p></div><b id="percent">0%</b></div>
+<div class="progress"><span id="bar"></span></div><p class="progress-detail" id="detail">Waiting for server…</p>
+<button class="secondary" id="cancel" type="button">Cancel render</button>
+</section>
+<section class="card result" id="result" hidden>
+<div class="section-title"><span>04</span><div><h3>Your video</h3><p id="resultText">Ready to preview</p></div></div>
+<video id="preview" controls playsinline></video>
+<a class="primary download" id="download" href="#" download>↓ Download MP4</a>
+</section>
+<footer><span>BUILT FOR MOBILE CREATORS</span><span>SERVER-SIDE FFMPEG</span></footer>
+<div class="toast" id="toast" role="status"></div>
+</div>
+<script src="/app.js"></script>
+</body></html>
