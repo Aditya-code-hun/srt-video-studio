@@ -41,3 +41,5 @@ dependencies {
 }
 
 // Rebuild trigger: include FFmpegKit Smart Exception runtime dependency.
+
+// CI trigger: rebuild APK with the Smart Exception runtime dependency included.
