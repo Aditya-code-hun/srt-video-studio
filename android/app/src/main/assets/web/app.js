@@ -5,14 +5,7 @@ const allowed=new Set([".jpg",".jpeg",".png",".webp",".bmp"]);
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),4500)}
 function natural(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"})}
 function countCues(text){return (text.match(/\d{2}:\d{2}:\d{2}[,.]\d{3}\s+-->\s+\d{2}:\d{2}:\d{2}[,.]\d{3}/g)||[]).length}
-// Explicitly forward upload-tile taps to the hidden file inputs (Android WebView).
-document.querySelectorAll("label.upload").forEach(label=>{
- label.addEventListener("click",event=>{
-  event.preventDefault();
-  const input=document.getElementById(label.htmlFor);
-  if(input) input.click();
- });
-});
+// File inputs are direct transparent overlays on their upload tiles; no synthetic click needed.
 images.addEventListener("change",()=>{$("#imageInfo").textContent=`${images.files.length} file(s) selected`});
 srt.addEventListener("change",()=>{$("#srtInfo").textContent=srt.files[0]?.name||"No SRT selected"});
 audio.addEventListener("change",()=>{$("#audioInfo").textContent=audio.files[0]?.name||"No audio selected"});
