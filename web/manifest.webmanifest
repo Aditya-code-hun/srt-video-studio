@@ -1,0 +1,10 @@
+{
+  "name": "SRT Video Studio",
+  "short_name": "SRT Studio",
+  "description": "Create videos from images and SRT subtitle timing.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101311",
+  "theme_color": "#101311",
+  "icons": []
+}
