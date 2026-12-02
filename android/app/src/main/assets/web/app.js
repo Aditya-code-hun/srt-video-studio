@@ -6,15 +6,30 @@ function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show"
 function natural(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"})}
 function countCues(text){return (text.match(/\d{2}:\d{2}:\d{2}[,.]\d{3}\s+-->\s+\d{2}:\d{2}:\d{2}[,.]\d{3}/g)||[]).length}
 // File inputs are direct transparent overlays on their upload tiles; no synthetic click needed.
-images.addEventListener("change",()=>{$("#imageInfo").textContent=`${images.files.length} file(s) selected`});
-srt.addEventListener("change",()=>{$("#srtInfo").textContent=srt.files[0]?.name||"No SRT selected"});
-audio.addEventListener("change",()=>{$("#audioInfo").textContent=audio.files[0]?.name||"No audio selected"});
+const extOf=name=>(name||"").slice((name||"").lastIndexOf(".")).toLowerCase();
+const audioAllowed=new Set([".mp3",".wav",".m4a",".aac",".flac",".ogg"]);
+images.addEventListener("change",()=>{
+ const valid=[...images.files].filter(f=>allowed.has(extOf(f.name)));
+ $("#imageInfo").textContent=valid.length?`${valid.length} supported image(s) selected`:"No supported images selected";
+ if(valid.length!==images.files.length)toast("Some files are not supported images. Only JPG, PNG, WEBP and BMP are used.");
+});
+srt.addEventListener("change",()=>{
+ const file=srt.files[0];
+ if(file && extOf(file.name)!==".srt"){srt.value="";$("#srtInfo").textContent="No SRT selected";toast("Select an .srt subtitle file only.");return;}
+ $("#srtInfo").textContent=file?.name||"No SRT selected";
+});
+audio.addEventListener("change",()=>{
+ const file=audio.files[0];
+ if(file && !audioAllowed.has(extOf(file.name))){audio.value="";$("#audioInfo").textContent="No audio selected";toast("Unsupported audio. Use MP3, WAV, M4A, AAC, FLAC or OGG.");return;}
+ $("#audioInfo").textContent=file?.name||"No audio selected";
+});
 document.querySelectorAll(".ratio").forEach(el=>el.addEventListener("click",()=>{document.querySelectorAll(".ratio").forEach(x=>x.classList.remove("active"));el.classList.add("active")}));
 async function request(url,opts){const r=await fetch(url,opts);let body={};try{body=await r.json()}catch{}if(!r.ok)throw Error(body.detail||"Server request failed");return body}
 form.addEventListener("submit",async e=>{
  e.preventDefault(); const imgs=[...images.files].filter(f=>allowed.has(f.name.slice(f.name.lastIndexOf(".")).toLowerCase())).sort(natural);
  if(!imgs.length)return toast("Choose at least one supported image.");
  if(!srt.files[0])return toast("Choose an SRT file.");
+ if(extOf(srt.files[0].name)!==".srt")return toast("Select an .srt subtitle file only.");
  const cues=countCues(await srt.files[0].text());
  if(!cues)return toast("No valid SRT timestamps detected.");
  if(imgs.length<cues)return toast(`You have ${imgs.length} images but ${cues} SRT cues. Add at least ${cues} images.`);
