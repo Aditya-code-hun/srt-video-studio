@@ -1,12 +1,12 @@
 const $=s=>document.querySelector(s);
 const form=$("#form"), images=$("#images"), srt=$("#srt"), audio=$("#audio");
-let jobId=null, poller=null, videoUrl=null;
+let jobId=null, videoUrl=null;
 const allowed=new Set([".jpg",".jpeg",".png",".webp",".bmp"]);
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),4500)}
 function natural(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"})}
 function countCues(text){return (text.match(/\d{2}:\d{2}:\d{2}[,.]\d{3}\s+-->\s+\d{2}:\d{2}:\d{2}[,.]\d{3}/g)||[]).length}
 // File inputs are direct transparent overlays on their upload tiles; no synthetic click needed.
-const extOf=name=>(name||"").slice((name||"").lastIndexOf(".")).toLowerCase();
+const extOf=name=>{const i=(name||"").lastIndexOf(".");return i>=0?name.slice(i).toLowerCase():"";};
 const audioAllowed=new Set([".mp3",".wav",".m4a",".aac",".flac",".ogg"]);
 images.addEventListener("change",()=>{
  const valid=[...images.files].filter(f=>allowed.has(extOf(f.name)));
@@ -30,7 +30,9 @@ form.addEventListener("submit",async e=>{
  if(!imgs.length)return toast("Choose at least one supported image.");
  if(!srt.files[0])return toast("Choose an SRT file.");
  if(extOf(srt.files[0].name)!==".srt")return toast("Select an .srt subtitle file only.");
- const cues=countCues(await srt.files[0].text());
+ let cues=0;
+ try{cues=countCues(await srt.files[0].text())}
+ catch{return toast("Could not read this SRT file. Choose a valid UTF-8 .srt file.");}
  if(!cues)return toast("No valid SRT timestamps detected.");
  if(imgs.length<cues)return toast(`You have ${imgs.length} images but ${cues} SRT cues. Add at least ${cues} images.`);
  const data=new FormData();data.append("srt_file",srt.files[0]);imgs.forEach(f=>data.append("images",f,f.name));
