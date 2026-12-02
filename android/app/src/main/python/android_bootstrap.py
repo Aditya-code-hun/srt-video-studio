@@ -36,9 +36,18 @@ def start_server(files_dir, asset_manager):
     _copy_assets(asset_manager, "web", home / "web")
     # Decode the bundled original click effect into the renderer's expected path.
     try:
-        with asset_manager.open("click.wav.b64") as source:
-            encoded = source.read()
-        home.joinpath("click.wav").write_bytes(base64.b64decode(bytes(encoded)))
+        source = asset_manager.open("click.wav.b64")
+        try:
+            encoded = bytearray()
+            buffer = bytearray(8192)
+            while True:
+                count = source.read(buffer)
+                if count <= 0:
+                    break
+                encoded.extend(buffer[:count])
+        finally:
+            source.close()
+        home.joinpath("click.wav").write_bytes(base64.b64decode(encoded))
     except Exception:
         # Rendering remains available without the optional click effect.
         pass
