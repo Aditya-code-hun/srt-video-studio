@@ -50,10 +50,21 @@ public class MainActivity extends Activity {
                     Intent intent = params.createIntent();
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                     return true;
-                } catch (Exception e) {
-                    filePathCallback = null;
-                    callback.onReceiveValue(null);
-                    return false;
+                } catch (Exception primaryError) {
+                    try {
+                        Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+                        fallback.addCategory(Intent.CATEGORY_OPENABLE);
+                        fallback.setType("*/*");
+                        fallback.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                                params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                        startActivityForResult(Intent.createChooser(fallback, "Select files"),
+                                FILE_CHOOSER_REQUEST);
+                        return true;
+                    } catch (Exception fallbackError) {
+                        filePathCallback = null;
+                        callback.onReceiveValue(null);
+                        return false;
+                    }
                 }
             }
         });
