@@ -1,0 +1,111 @@
+import subprocess, threading
+from pathlib import Path
+from srt_parser import Cue
+
+SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+FPS = 30
+RATIOS = {"16:9": (1920, 1080), "9:16": (1080, 1920)}
+
+class GenerationCanceled(Exception):
+    pass
+
+def duration(cues, i):
+    if i + 1 < len(cues):
+        ms = cues[i+1].start_ms - cues[i].start_ms
+    else:
+        ms = max(cues[i].end_ms - cues[i].start_ms, 1000)
+    return max(ms / 1000, 0.1)
+
+def run_ffmpeg(cmd, cancel_event=None):
+    p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    while p.poll() is None:
+        if cancel_event and cancel_event.is_set():
+            p.terminate()
+            try: p.wait(timeout=5)
+            except subprocess.TimeoutExpired: p.kill()
+            raise GenerationCanceled()
+        try: p.wait(timeout=.25)
+        except subprocess.TimeoutExpired: pass
+    if p.returncode:
+        err = (p.stderr.read() or b"").decode("utf-8", "ignore")[-1200:]
+        raise RuntimeError("FFmpeg rendering failed. " + err)
+
+def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
+                 cancel_event=None, audio_path=None, apply_zoom=True, sfx_path=None,
+                 aspect_ratio="16:9", on_stage_changed=None):
+    if len(images) < len(cues):
+        raise ValueError(f"The SRT has {len(cues)} cues but only {len(images)} images were uploaded.")
+    if aspect_ratio not in RATIOS: raise ValueError("Choose 16:9 or 9:16.")
+    w, h = RATIOS[aspect_ratio]
+    segments = work_dir / "segments"; segments.mkdir(exist_ok=True)
+    segment_paths = []
+    for i, cue in enumerate(cues):
+        if on_image_started: on_image_started(i, images[i].name)
+        d = duration(cues, i); frames = max(round(d*FPS), 3)
+        segment = segments / f"seg_{i:05d}.mp4"
+        if apply_zoom:
+            zoom_frames = max(min(frames, FPS), 3); span = max(zoom_frames-1, 1)
+            zframe = f"min(on\\,{span})"
+            ease = f"(1-cos(PI*{zframe}/{span}))/2"
+            z = f"1+0.05*{ease}" if i % 2 == 0 else f"1.05-0.05*{ease}"
+            vf = (f"scale={w*2}:{h*2}:force_original_aspect_ratio=increase,crop={w*2}:{h*2},"
+                  f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                  f"d={frames}:s={w*2}x{h*2}:fps={FPS},scale={w}:{h},format=yuv420p")
+            cmd = [ffmpeg, "-y", "-i", str(images[i]), "-vf", vf, "-frames:v", str(frames), "-an", str(segment)]
+        else:
+            vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={FPS},format=yuv420p"
+            cmd = [ffmpeg, "-y", "-loop", "1", "-i", str(images[i]), "-vf", vf, "-t", f"{d:.3f}", "-an", str(segment)]
+        run_ffmpeg(cmd, cancel_event); segment_paths.append(segment)
+
+    concat = work_dir / "concat.txt"
+    concat.write_text("".join(f"file '{p.as_posix()}'\\n" for p in segment_paths), encoding="utf-8")
+    silent = work_dir / "silent.mp4"
+    if on_stage_changed: on_stage_changed("Combining video segments...", 90)
+    run_ffmpeg([ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat),
+                "-c", "copy", "-movflags", "+faststart", str(silent)], cancel_event)
+
+    sfx_track = None
+    if sfx_path:
+        if on_stage_changed: on_stage_changed("Preparing image-change sounds...", 93)
+        sfx_track = work_dir / "click_track.wav"
+        delays = []; elapsed = 0
+        for i in range(len(cues)):
+            delays.append(elapsed); elapsed += round(duration(cues, i) * 1000)
+        split = "".join(f"[c{i}]" for i in range(len(delays)))
+        parts = [f"[0:a]asplit={len(delays)}{split}"]
+        labels = []
+        for i, ms in enumerate(delays):
+            label = f"[d{i}]"; labels.append(label)
+            parts.append(f"[c{i}]adelay={ms}|{ms}{label}")
+        parts.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=longest:normalize=0[aout]")
+        run_ffmpeg([ffmpeg, "-y", "-i", str(sfx_path), "-filter_complex", ";".join(parts),
+                    "-map", "[aout]", "-t", f"{sum(duration(cues,i) for i in range(len(cues))):.3f}",
+                    "-ar", "48000", "-ac", "2", str(sfx_track)], cancel_event)
+
+    if audio_path or sfx_track:
+        if on_stage_changed: on_stage_changed("Adding audio...", 96)
+        cmd = [ffmpeg, "-y", "-i", str(silent)]
+        input_index = 1
+        if audio_path:
+            cmd += ["-stream_loop", "-1", "-i", str(audio_path)]
+            music_index = input_index; input_index += 1
+        if sfx_track:
+            cmd += ["-i", str(sfx_track)]
+            click_index = input_index
+        if audio_path and sfx_track:
+            graph = (f"[{music_index}:a]aresample=48000[m];"
+                     f"[{click_index}:a]aresample=48000[c];"
+                     "[m][c]amix=inputs=2:duration=first:dropout_transition=0[aout]")
+            cmd += ["-filter_complex", graph, "-map", "0:v:0", "-map", "[aout]"]
+        elif audio_path:
+            cmd += ["-map", "0:v:0", "-map", f"{music_index}:a:0"]
+        else:
+            cmd += ["-map", "0:v:0", "-map", f"{click_index}:a:0"]
+        cmd += ["-c:v", "copy", "-c:a", "aac", "-shortest", "-movflags", "+faststart", str(output)]
+        run_ffmpeg(cmd, cancel_event)
+    else:
+        shutil_copy(silent, output)
+
+def shutil_copy(src, dst):
+    import shutil
+    shutil.copy2(src, dst)
