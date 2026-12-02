@@ -20,9 +20,37 @@ def run_ffmpeg(cmd, cancel_event=None):
     if os.getenv("SRT_STUDIO_ANDROID"):
         from java import jclass
         FFmpegKit = jclass("com.arthenica.ffmpegkit.FFmpegKit")
-        session = FFmpegKit.execute(shlex.join([str(x) for x in cmd[1:]]))
-        if not session.getReturnCode().isValueSuccess():
-            detail = session.getFailStackTrace()
+        if cancel_event and cancel_event.is_set():
+            raise GenerationCanceled()
+
+        # Run the synchronous JNI call on a worker thread so the Python job
+        # can observe cancellation and ask FFmpegKit to stop its active session.
+        result = {}
+        finished = threading.Event()
+
+        def execute_android():
+            try:
+                result["session"] = FFmpegKit.execute(shlex.join([str(x) for x in cmd[1:]]))
+            except Exception as exc:
+                result["error"] = exc
+            finally:
+                finished.set()
+
+        thread = threading.Thread(target=execute_android, daemon=True, name="FFmpegKitSession")
+        thread.start()
+        while not finished.wait(0.2):
+            if cancel_event and cancel_event.is_set():
+                FFmpegKit.cancel()
+                finished.wait(10)
+                raise GenerationCanceled()
+
+        if cancel_event and cancel_event.is_set():
+            raise GenerationCanceled()
+        if "error" in result:
+            raise RuntimeError("FFmpegKit execution failed: " + str(result["error"]))
+        session = result.get("session")
+        if session is None or not session.getReturnCode().isValueSuccess():
+            detail = session.getFailStackTrace() if session is not None else None
             raise RuntimeError("FFmpeg rendering failed. " + (str(detail) if detail else "Unknown FFmpegKit error"))
         return
     p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -88,7 +116,7 @@ def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
         parts.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=longest:normalize=0[aout]")
         run_ffmpeg([ffmpeg, "-y", "-i", str(sfx_path), "-filter_complex", ";".join(parts),
                     "-map", "[aout]", "-t", f"{sum(duration(cues,i) for i in range(len(cues))):.3f}",
-                    "-ar", "48000", "-ac", "2", str(sfx_track)], cancel_event)
+                    "-ar", "48000", "-af", "aformat=channel_layouts=stereo", str(sfx_track)], cancel_event)
 
     if audio_path or sfx_track:
         if on_stage_changed: on_stage_changed("Adding audio...", 96)
