@@ -3,7 +3,30 @@ plugins {
     id 'com.chaquo.python'
 }
 
+def releaseStoreFile = System.getenv('SRT_RELEASE_STORE_FILE')
+def releaseStorePassword = System.getenv('SRT_RELEASE_STORE_PASSWORD')
+def releaseKeyAlias = System.getenv('SRT_RELEASE_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('SRT_RELEASE_KEY_PASSWORD')
+
 android {
+    signingConfigs {
+        release {
+            if (releaseStoreFile) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
     namespace 'com.aditya.srtvideostudio'
     compileSdk 35
 
