@@ -122,10 +122,10 @@ def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
         for i, ms in enumerate(delays):
             label = f"[d{i}]"; labels.append(label)
             parts.append(f"[c{i}]adelay={ms}|{ms}{label}")
-        parts.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=longest:normalize=0[aout]")
+        parts.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=longest:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo[aout]")
         run_ffmpeg([ffmpeg, "-y", "-i", str(sfx_path), "-filter_complex", ";".join(parts),
                     "-map", "[aout]", "-t", f"{sum(duration(cues,i) for i in range(len(cues))):.3f}",
-                    "-ar", "48000", "-af", "aformat=channel_layouts=stereo", str(sfx_track)], cancel_event)
+                    "-ar", "48000", str(sfx_track)], cancel_event)
 
     if audio_path or sfx_track:
         if on_stage_changed: on_stage_changed("Adding audio...", 96)
