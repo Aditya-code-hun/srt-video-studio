@@ -53,8 +53,14 @@ def run_ffmpeg(cmd, cancel_event=None):
             detail = session.getFailStackTrace() if session is not None else None
             output = session.getOutput() if session is not None else None
             return_code = session.getReturnCode() if session is not None else None
-            diagnostic = "\\n".join(x for x in (str(detail) if detail else "", str(output) if output else "") if x)
-            raise RuntimeError("FFmpeg rendering failed. Return code: " + str(return_code) + ". " + (diagnostic[-2400:] if diagnostic else "No FFmpeg session diagnostics were returned."))
+            raw = "\\n".join(x for x in (str(detail) if detail else "", str(output) if output else "") if x)
+            # FFmpegKit's configuration banner can be very long and hide the
+            # actual error in the Android UI. Keep the actionable tail only.
+            lines = [line.strip() for line in raw.splitlines()
+                     if line.strip() and "configuration:" not in line.lower()
+                     and "built with" not in line.lower()]
+            diagnostic = "\\n".join(lines[-24:])
+            raise RuntimeError("FFmpeg rendering failed. Return code: " + str(return_code) + ". " + (diagnostic[-1600:] if diagnostic else "No FFmpeg session diagnostics were returned."))
         return
     p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     while p.poll() is None:
