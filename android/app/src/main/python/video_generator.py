@@ -189,7 +189,7 @@ def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
         try:
             run_ffmpeg(cmd, cancel_event)
         except RuntimeError:
-            if os.getenv("SRT_STUDIO_ANDROID") and android_h264_encoder() == "libopenh264":
+            if os.getenv("SRT_STUDIO_ANDROID") and android_h264_encoder() in {"h264_mediacodec", "libopenh264"}:
                 cmd[cmd.index("-c:v") + 1] = "mpeg4"
                 for flag in ("-profile:v", "-tag:v"):
                     if flag in cmd:
@@ -204,7 +204,7 @@ def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
         try:
             run_ffmpeg(cmd, cancel_event)
         except RuntimeError:
-            if os.getenv("SRT_STUDIO_ANDROID") and android_h264_encoder() == "libopenh264":
+            if os.getenv("SRT_STUDIO_ANDROID") and android_h264_encoder() in {"h264_mediacodec", "libopenh264"}:
                 cmd[cmd.index("-c:v") + 1] = "mpeg4"
                 for flag in ("-profile:v", "-tag:v"):
                     if flag in cmd:
