@@ -53,13 +53,13 @@ def run_ffmpeg(cmd, cancel_event=None):
             detail = session.getFailStackTrace() if session is not None else None
             output = session.getOutput() if session is not None else None
             return_code = session.getReturnCode() if session is not None else None
-            raw = "\\n".join(x for x in (str(detail) if detail else "", str(output) if output else "") if x)
+            raw = "\n".join(x for x in (str(detail) if detail else "", str(output) if output else "") if x)
             # FFmpegKit's configuration banner can be very long and hide the
             # actual error in the Android UI. Keep the actionable tail only.
             lines = [line.strip() for line in raw.splitlines()
                      if line.strip() and "configuration:" not in line.lower()
                      and "built with" not in line.lower()]
-            diagnostic = "\\n".join(lines[-24:])
+            diagnostic = "\n".join(lines[-24:])
             raise RuntimeError("FFmpeg rendering failed. Return code: " + str(return_code) + ". " + (diagnostic[-1600:] if diagnostic else "No FFmpeg session diagnostics were returned."))
         return
     p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -149,7 +149,7 @@ def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
         # Re-encode the final video as broadly WebView-compatible H.264.
         # Copying the intermediate stream can preserve profiles/codecs which
         # Android Gallery plays but Chromium WebView may not render.
-        cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+        cmd += ["-c:v", "libx264", "-b:v", "4M",
                 "-profile:v", "baseline", "-level:v", "4.1", "-pix_fmt", "yuv420p",
                 "-tag:v", "avc1", "-c:a", "aac", "-b:a", "192k",
                 "-shortest", "-movflags", "+faststart", str(output)]
@@ -157,7 +157,7 @@ def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
     else:
         if on_stage_changed: on_stage_changed("Finalizing compatible MP4...", 96)
         run_ffmpeg([ffmpeg, "-y", "-i", str(silent), "-map", "0:v:0",
-                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+                    "-c:v", "libx264", "-b:v", "4M",
                     "-profile:v", "baseline", "-level:v", "4.1", "-pix_fmt", "yuv420p",
                     "-tag:v", "avc1", "-an", "-movflags", "+faststart", str(output)],
                    cancel_event)
