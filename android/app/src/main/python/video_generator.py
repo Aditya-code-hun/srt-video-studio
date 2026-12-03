@@ -17,10 +17,16 @@ def android_h264_encoder():
         FFmpegKit = jclass("com.arthenica.ffmpegkit.FFmpegKit")
         session = FFmpegKit.execute("-hide_banner -encoders")
         output = session.getOutput() or ""
-        if session.getReturnCode().isValueSuccess() and "libopenh264" in output:
+        if session.getReturnCode().isValueSuccess() and "h264_mediacodec" in output:
+            # Prefer Android's native hardware H.264 encoder: MP4/H.264 is
+            # broadly supported by Android WebView and native players.
+            _ANDROID_H264_ENCODER = "h264_mediacodec"
+        elif session.getReturnCode().isValueSuccess() and "libopenh264" in output:
+            # OpenH264 is a software H.264 encoder and is also WebView-friendly.
             _ANDROID_H264_ENCODER = "libopenh264"
         else:
-            # MPEG-4 Part 2 is built into FFmpeg itself and used by our segments.
+            # Last-resort fallback. MPEG-4 Part 2 may play in Gallery but is
+            # not consistently decoded by Android WebView.
             _ANDROID_H264_ENCODER = "mpeg4"
     except Exception:
         _ANDROID_H264_ENCODER = "mpeg4"
