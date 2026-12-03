@@ -5,6 +5,36 @@ from srt_parser import Cue
 SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 FPS = 30
 RATIOS = {"16:9": (1920, 1080), "9:16": (1080, 1920)}
+_ANDROID_H264_ENCODER = None
+
+def android_h264_encoder():
+    """Choose only an encoder actually compiled into this FFmpegKit AAR."""
+    global _ANDROID_H264_ENCODER
+    if _ANDROID_H264_ENCODER is not None:
+        return _ANDROID_H264_ENCODER
+    try:
+        from java import jclass
+        FFmpegKit = jclass("com.arthenica.ffmpegkit.FFmpegKit")
+        session = FFmpegKit.execute("-hide_banner -encoders")
+        output = session.getOutput() or ""
+        if session.getReturnCode().isValueSuccess() and "libopenh264" in output:
+            _ANDROID_H264_ENCODER = "libopenh264"
+        else:
+            # MPEG-4 Part 2 is built into FFmpeg itself and used by our segments.
+            _ANDROID_H264_ENCODER = "mpeg4"
+    except Exception:
+        _ANDROID_H264_ENCODER = "mpeg4"
+    return _ANDROID_H264_ENCODER
+
+def final_video_codec_args():
+    if os.getenv("SRT_STUDIO_ANDROID"):
+        encoder = android_h264_encoder()
+        args = ["-c:v", encoder, "-b:v", "4M", "-pix_fmt", "yuv420p"]
+        if encoder == "libopenh264":
+            args += ["-profile:v", "baseline", "-tag:v", "avc1"]
+        return args
+    return ["-c:v", "libx264", "-b:v", "4M", "-profile:v", "baseline",
+            "-level:v", "4.1", "-pix_fmt", "yuv420p", "-tag:v", "avc1"]
 
 class GenerationCanceled(Exception):
     pass
@@ -146,21 +176,36 @@ def create_video(images, cues, ffmpeg, work_dir, output, on_image_started=None,
             cmd += ["-map", "0:v:0", "-map", f"{music_index}:a:0"]
         else:
             cmd += ["-map", "0:v:0", "-map", f"{click_index}:a:0"]
-        # Re-encode the final video as broadly WebView-compatible H.264.
-        # Copying the intermediate stream can preserve profiles/codecs which
-        # Android Gallery plays but Chromium WebView may not render.
-        cmd += ["-c:v", "libx264", "-b:v", "4M",
-                "-profile:v", "baseline", "-level:v", "4.1", "-pix_fmt", "yuv420p",
-                "-tag:v", "avc1", "-c:a", "aac", "-b:a", "192k",
+        # The LGPL FFmpegKit full AAR excludes GPL-only libx264.
+        # Probe the actual encoder list and use OpenH264 when present.
+        cmd += final_video_codec_args() + ["-c:a", "aac", "-b:a", "192k",
                 "-shortest", "-movflags", "+faststart", str(output)]
-        run_ffmpeg(cmd, cancel_event)
+        try:
+            run_ffmpeg(cmd, cancel_event)
+        except RuntimeError:
+            if os.getenv("SRT_STUDIO_ANDROID") and android_h264_encoder() == "libopenh264":
+                cmd[cmd.index("-c:v") + 1] = "mpeg4"
+                for flag in ("-profile:v", "-tag:v"):
+                    if flag in cmd:
+                        pos = cmd.index(flag); del cmd[pos:pos + 2]
+                run_ffmpeg(cmd, cancel_event)
+            else:
+                raise
     else:
         if on_stage_changed: on_stage_changed("Finalizing compatible MP4...", 96)
-        run_ffmpeg([ffmpeg, "-y", "-i", str(silent), "-map", "0:v:0",
-                    "-c:v", "libx264", "-b:v", "4M",
-                    "-profile:v", "baseline", "-level:v", "4.1", "-pix_fmt", "yuv420p",
-                    "-tag:v", "avc1", "-an", "-movflags", "+faststart", str(output)],
-                   cancel_event)
+        cmd = [ffmpeg, "-y", "-i", str(silent), "-map", "0:v:0"]
+        cmd += final_video_codec_args() + ["-an", "-movflags", "+faststart", str(output)]
+        try:
+            run_ffmpeg(cmd, cancel_event)
+        except RuntimeError:
+            if os.getenv("SRT_STUDIO_ANDROID") and android_h264_encoder() == "libopenh264":
+                cmd[cmd.index("-c:v") + 1] = "mpeg4"
+                for flag in ("-profile:v", "-tag:v"):
+                    if flag in cmd:
+                        pos = cmd.index(flag); del cmd[pos:pos + 2]
+                run_ffmpeg(cmd, cancel_event)
+            else:
+                raise
 
 def shutil_copy(src, dst):
     import shutil
