@@ -40,7 +40,7 @@ def worker(jid, imgs, cues, work, out, cancel, audio, zoom, sfx, ratio):
     except GenerationCanceled:
         update(jid, state="canceled", phase="Canceled", error="Generation canceled.")
     except Exception as e:
-        update(jid, state="error", phase="Failed", error=str(e)[:1800])
+        update(jid, state="error", phase="Failed", error=str(e)[-1800:])
     finally:
         shutil.rmtree(work, ignore_errors=True)
         with lock: events.pop(jid, None)
