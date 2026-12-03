@@ -2,8 +2,8 @@ import os, re, shutil, tempfile, threading
 from pathlib import Path
 from uuid import uuid4
 from concurrent.futures import ThreadPoolExecutor
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from app_config import APP_NAME, APP_DESCRIPTION, APP_VERSION
 from srt_parser import parse_srt
@@ -129,10 +129,54 @@ def completed_video_path(jid):
     if not path.is_file(): raise HTTPException(404,"Video file expired or unavailable.")
     return path, name
 
+def _stream_file_range(path, start, length, chunk_size=1024 * 1024):
+    with path.open("rb") as source:
+        source.seek(start)
+        remaining = length
+        while remaining > 0:
+            chunk = source.read(min(chunk_size, remaining))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+            yield chunk
+
 @app.get("/api/jobs/{jid}/preview")
-def preview(jid):
+def preview(jid, request: Request):
     path, name = completed_video_path(jid)
-    return FileResponse(path, media_type="video/mp4", filename=name, content_disposition_type="inline")
+    size = path.stat().st_size
+    range_header = request.headers.get("range")
+    common = {
+        "Accept-Ranges": "bytes",
+        "Content-Type": "video/mp4",
+        "Content-Disposition": f'inline; filename="{name}"',
+        "Cache-Control": "no-store",
+    }
+    if not range_header:
+        return FileResponse(path, media_type="video/mp4", filename=name,
+                            content_disposition_type="inline",
+                            headers={"Accept-Ranges": "bytes", "Cache-Control": "no-store"})
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
+    if not match or size <= 0:
+        return Response(status_code=416, headers={"Content-Range": f"bytes */{size}", "Accept-Ranges": "bytes"})
+    first, last = match.groups()
+    if first:
+        start = int(first)
+        end = min(int(last), size - 1) if last else size - 1
+    else:
+        suffix = int(last or 0)
+        if suffix <= 0:
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}", "Accept-Ranges": "bytes"})
+        start, end = max(0, size - suffix), size - 1
+    if start >= size or end < start:
+        return Response(status_code=416, headers={"Content-Range": f"bytes */{size}", "Accept-Ranges": "bytes"})
+    length = end - start + 1
+    headers = {
+        **common,
+        "Content-Range": f"bytes {start}-{end}/{size}",
+        "Content-Length": str(length),
+    }
+    return StreamingResponse(_stream_file_range(path, start, length),
+                             status_code=206, headers=headers, media_type="video/mp4")
 
 @app.get("/api/jobs/{jid}/download")
 def download(jid):
